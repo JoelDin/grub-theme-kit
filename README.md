@@ -185,9 +185,13 @@ including the final `check --fix`, has succeeded.
 
 `--entry TITLE:CLASSES` sets the menu. The classes pick the icon from the
 theme's `icons/` folder, just as the `--class` options in a real `grub.cfg`
-do. Start a title with `>` to make it a submenu. With KVM the menu is up
-within a couple of seconds (the default `--delay` is 5). Without KVM the delay
-defaults to 20 seconds.
+do. Start a title with `>` to make it a submenu.
+
+Screenshots don't depend on guessed timings. GRUB prints a marker on the VM's
+serial port just before it draws the menu, and the tool waits for it (up to
+`--boot-timeout`, 300 s by default), then for the screen to stop changing. With
+KVM a screenshot takes about 4 seconds. Without KVM it still works, just more
+slowly.
 
 ### `install` / `uninstall`
 
@@ -244,8 +248,10 @@ built-in font instead, which is why `check` warns about it.
 4. QEMU boots it with OVMF, the UEFI firmware used by real virtual machines,
    on a display set to your resolution. This is the same path GRUB takes on a
    real PC.
-5. For `--screenshot`, the tool connects to QEMU's control socket (QMP), waits
-   for the menu, presses any `--keys` and saves the screen.
+5. For `--screenshot`, GRUB's serial output goes to a file. The tool waits for
+   the "ready" marker that GRUB prints there, then uses QEMU's control socket
+   (QMP) to wait until the screen stops changing, press any `--keys` and save
+   the screen.
 
 ## Example: Concello de Xove
 

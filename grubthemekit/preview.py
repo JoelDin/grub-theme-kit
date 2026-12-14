@@ -31,6 +31,10 @@ OVMF_CANDIDATES = [
 FONT_CANDIDATES = ["/usr/share/grub/unicode.pf2", "/usr/share/grub2/unicode.pf2", "/boot/grub2/fonts/unicode.pf2",
                    "/boot/grub/fonts/unicode.pf2"]
 
+# Printed on the VM's serial port right before the menu, so screenshots wait for GRUB
+# itself instead of guessing how long the firmware takes (minutes on slow CI machines).
+READY = "GRUB-THEME-KIT-READY"
+
 DEFAULT_ENTRIES = [
     "Fedora Linux:fedora,gnu-linux,gnu,os",
     ">Advanced options for Fedora Linux:submenu",
@@ -82,6 +86,10 @@ insmod tga
 insmod font
 insmod echo
 insmod sleep
+insmod serial
+serial --unit=0 --speed=115200
+terminal_output serial
+echo {READY}
 if [ -f $prefix/fonts/unicode.pf2 ]; then loadfont $prefix/fonts/unicode.pf2; fi
 {fonts}set gfxmode={width}x{height},auto
 set gfxpayload=keep
@@ -107,7 +115,7 @@ def build_esp(theme_dir, workdir, width, height, timeout, entries):
         warn("unicode.pf2 not found: text using GRUB's fallback font will not show")
     run([grub_tool("mkstandalone"), "-O", "x86_64-efi", "-o", esp / "EFI" / "BOOT" / "BOOTX64.EFI",
          "--locales=", "--themes=", "--fonts=",
-         "--modules=part_gpt fat all_video gfxterm gfxmenu png jpeg tga font echo sleep", *grafts])
+         "--modules=part_gpt fat all_video gfxterm gfxmenu png jpeg tga font echo sleep serial", *grafts])
     return esp
 
 
@@ -151,6 +159,33 @@ class QMP:
         time.sleep(0.4)
 
 
+def wait_for_grub(serial_log, proc, timeout):
+    """Wait for the marker GRUB prints just before switching to the themed menu."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            raise KitError("QEMU exited before GRUB started")
+        if serial_log.exists() and READY in serial_log.read_text(errors="replace"):
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def wait_until_drawn(qmp, workdir, extra):
+    """GRUB decodes the theme's images after the marker: wait until the screen stops changing."""
+    previous = None
+    deadline = time.time() + 60
+    while time.time() < deadline:
+        time.sleep(0.5)
+        shot = workdir / "probe.ppm"
+        qmp.cmd("screendump", filename=str(shot))
+        data = shot.read_bytes()
+        if data == previous:
+            break
+        previous = data
+    time.sleep(extra)
+
+
 def command(args):
     theme_dir, tmp_theme = resolve_theme(args.theme, args.variant)
     width, height = parse_resolution(args.resolution)
@@ -177,19 +212,22 @@ def command(args):
         kvm = os.access("/dev/kvm", os.R_OK | os.W_OK)
         if kvm:
             cmd += ["-enable-kvm", "-cpu", "host"]
-        delay = args.delay if args.delay is not None else (5 if kvm else 20)
+        delay = args.delay if args.delay is not None else (1 if kvm else 4)
 
         if not args.screenshot:
             info(f"booting {theme_dir.name} at {width}x{height}; close the window to finish")
             subprocess.run([str(c) for c in cmd])
             return
 
-        cmd += ["-display", "none"]
+        serial_log = workdir / "serial.log"
+        cmd += ["-display", "none", "-serial", f"file:{serial_log}"]
         proc = subprocess.Popen([str(c) for c in cmd], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         qmp = QMP(workdir / "qmp.sock")
-        info(f"booting {theme_dir.name} at {width}x{height} (waiting {delay}s for the menu"
-             + ("" if kvm else ", no KVM so it is slow") + ")")
-        time.sleep(delay)
+        info(f"booting {theme_dir.name} at {width}x{height}" + ("" if kvm else " (no KVM: slow)"))
+        if not wait_for_grub(serial_log, proc, args.boot_timeout):
+            warn(f"GRUB did not start within {args.boot_timeout}s; the screenshot shows whatever is on screen")
+        else:
+            wait_until_drawn(qmp, workdir, delay)
         for key in args.keys.split() if args.keys else []:
             qmp.key(key)
         time.sleep(1 if args.keys else 0)

@@ -62,7 +62,10 @@ def build_parser():
     theme_args(p)
     p.add_argument("--resolution", default="1920x1080", help="virtual screen size (default 1920x1080)")
     p.add_argument("--screenshot", metavar="PNG", help="save a screenshot and quit instead of opening a window")
-    p.add_argument("--delay", type=float, help="seconds to wait before the screenshot (default 5, 20 without KVM)")
+    p.add_argument("--delay", type=float,
+                   help="extra seconds to wait once the menu is drawn (default 1, 4 without KVM)")
+    p.add_argument("--boot-timeout", type=int, default=300,
+                   help="give up waiting for GRUB to start after this many seconds (default 300)")
     p.add_argument("--keys", help="keys to press before the screenshot, e.g. 'down down' or 'e'")
     p.add_argument("--timeout", type=int, default=30, help="menu countdown in seconds, -1 for none (default 30)")
     p.add_argument("--entry", action="append", metavar="TITLE:CLASSES",
