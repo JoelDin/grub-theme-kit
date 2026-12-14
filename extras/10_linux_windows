@@ -1,0 +1,28 @@
+#!/bin/sh
+# grub.d script: list Fedora (or any Linux) first, then Windows, then
+# "Advanced options" (older kernels, rescue) and the rest.
+#
+# By default grub-mkconfig runs 10_linux before 30_os-prober, so Windows ends
+# up after the submenu. This script runs both and reorders their output.
+#
+# Requirements (see the README before using it, and keep a live USB at hand):
+#   - GRUB_ENABLE_BLSCFG=false and GRUB_DISABLE_SUBMENU=false in /etc/default/grub
+#     (with BLS, Fedora's entries are built at boot time and cannot be reordered)
+#   - GRUB_DISABLE_OS_PROBER=true, so 30_os-prober does not list Windows twice
+#   - chmod -x /etc/grub.d/10_linux, so Linux is not listed twice
+#     (a grub2-tools update may restore its +x: repeat it if entries duplicate)
+#
+# Install:  sudo install -m 755 10_linux_windows /etc/grub.d/
+# Test:     sudo grub2-mkconfig | less      (no -o: prints, changes nothing)
+set -e
+
+GRUB_D="${GRUB_D:-/etc/grub.d}"
+
+linux=$(sh "$GRUB_D/10_linux")
+windows=$(GRUB_DISABLE_OS_PROBER=false sh "$GRUB_D/30_os-prober")
+
+# Everything before the submenu: the header and the main Linux entry.
+printf '%s\n' "$linux" | sed '/^submenu /,$d'
+printf '%s\n' "$windows"
+# The "Advanced options" submenu and anything after it.
+printf '%s\n' "$linux" | sed -n '/^submenu /,$p'
