@@ -1,5 +1,9 @@
 # grub-theme-kit
 
+[![CI](https://github.com/JoelDin/grub-theme-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/JoelDin/grub-theme-kit/actions/workflows/ci.yml)
+![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
 **Check, customize, preview in a virtual machine, and safely install any GRUB theme.**
 
 You can put your own photo, logo and title on any GRUB theme you download, and
