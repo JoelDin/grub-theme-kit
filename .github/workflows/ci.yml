@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: Tests and lint (Fedora)
+    runs-on: ubuntu-latest
+    container: fedora:42
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: dnf install -y --setopt=install_weak_deps=False python3 python3-pip ImageMagick grub2-tools ShellCheck
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Lint
+        run: |
+          python3 -m pip install --quiet ruff
+          ruff check grubthemekit tests
+          shellcheck examples/xove/build.sh extras/10_linux_windows
+
+  preview:
+    name: Customize and boot a real theme (Ubuntu, ImageMagick 6)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends imagemagick librsvg2-bin qemu-system-x86 ovmf grub-common grub-efi-amd64-bin
+      - name: Download a theme from the internet
+        run: curl -fsSL -o catppuccin.tar.gz https://codeload.github.com/catppuccin/grub/tar.gz/refs/heads/main
+      - name: check
+        run: ./grub-theme-kit check catppuccin.tar.gz --variant catppuccin-mocha-grub-theme
+      - name: customize
+        run: |
+          convert -size 1920x1080 gradient:'#89b4fa'-'#1e1e2e' background.png
+          ./grub-theme-kit customize catppuccin.tar.gz --variant catppuccin-mocha-grub-theme -o ci-theme \
+            --background background.png --darken 20 --title "grub-theme-kit CI" \
+            --replace-image logo.png=examples/xove/coat-of-arms.svg
+      - name: preview
+        run: ./grub-theme-kit preview ci-theme --screenshot preview.png --delay 15
+      - name: The screenshot shows the theme, not a black screen
+        run: |
+          mean=$(convert preview.png -colorspace Gray -format '%[fx:mean]' info:)
+          echo "mean brightness: $mean"
+          awk -v m="$mean" 'BEGIN { exit !(m > 0.08) }'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-screenshot
+          path: preview.png
+          if-no-files-found: ignore
