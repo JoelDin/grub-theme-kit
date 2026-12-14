@@ -1,0 +1,11 @@
+# build output of examples/ and customize runs
+build/
+*.partial/
+
+# local, not part of the project: the old clone used for the first version of the theme
+Elegant-grub2-themes/
+
+__pycache__/
+*.egg-info/
+.ruff_cache/
+dist/
