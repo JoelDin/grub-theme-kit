@@ -46,7 +46,9 @@ jobs:
             --background background.png --darken 20 --title "grub-theme-kit CI" \
             --replace-image logo.png=examples/xove/coat-of-arms.svg
       - name: preview
-        run: ./grub-theme-kit preview ci-theme --screenshot preview.png --delay 15
+        run: |
+          ls -l /dev/kvm || true
+          ./grub-theme-kit preview ci-theme --screenshot preview.png
       - name: The screenshot shows the theme, not a black screen
         run: |
           mean=$(convert preview.png -colorspace Gray -format '%[fx:mean]' info:)
