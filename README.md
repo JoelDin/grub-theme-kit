@@ -50,8 +50,23 @@ captured with `grub-theme-kit preview --screenshot`.
 ```sh
 git clone https://github.com/JoelDin/grub-theme-kit.git
 cd grub-theme-kit
-./grub-theme-kit --help          # runs from the clone; or: pipx install .
+./grub-theme-kit --help          # runs from the clone, nothing to install
 ```
+
+Update the clone with `git pull`.
+
+Or install it with [pipx](https://pipx.pypa.io) (`sudo dnf install pipx`, `sudo apt install pipx` or
+`sudo pacman -S python-pipx`):
+
+```sh
+pipx install https://github.com/JoelDin/grub-theme-kit/archive/refs/heads/main.zip
+grub-theme-kit --help
+sudo "$(command -v grub-theme-kit)" install my-theme     # root doesn't look in ~/.local/bin
+```
+
+Update it with `pipx upgrade grub-theme-kit`. The examples below run from the clone; with pipx, leave out the `./`.
+
+It is for Linux only: Windows and macOS don't boot with GRUB.
 
 Requirements: Python 3.8+ and GRUB's own tools, which a GRUB system already
 has. Each command also needs a few extra packages:

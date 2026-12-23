@@ -60,3 +60,36 @@ jobs:
           name: preview-screenshot
           path: preview.png
           if-no-files-found: ignore
+
+  pipx:
+    name: pipx install · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+    env:
+      PYTHONIOENCODING: utf-8
+      PIPX_HOME: ${{ github.workspace }}/pipx
+      PIPX_BIN_DIR: ${{ github.workspace }}/pipx/bin
+    steps:
+      - uses: actions/setup-python@v5
+        if: runner.os == 'Windows'
+        with:
+          python-version: "3.13"
+      - name: Install pipx as the README says
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) sudo apt-get update -q && sudo apt-get install -y -q pipx; pipx=/usr/bin/pipx ;;
+            macOS) brew install pipx; pipx="$(brew --prefix)/bin/pipx" ;;
+            Windows) py -m pip install --user pipx; pipx="py -m pipx" ;;
+          esac
+          echo "PIPX=$pipx" >> "$GITHUB_ENV"
+      - name: Install from the same kind of .zip as in the README
+        shell: bash
+        run: $PIPX install https://github.com/${{ github.repository }}/archive/${{ github.sha }}.zip
+      - run: pipx/bin/grub-theme-kit --version
+        shell: bash
+      - shell: bash
+        run: $PIPX upgrade grub-theme-kit
